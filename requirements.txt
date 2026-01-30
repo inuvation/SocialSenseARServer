@@ -1,41 +1,29 @@
-# SocialSenseAR - Vision
-# Core dependencies
+# SocialSenseAR Vision Server
+# Install: pip install -r requirements.txt
 
-# CORE VISION & ML
-torch>=2.1.0
-torchvision>=0.16.0
+# Core
+websockets>=12.0
+protobuf>=4.25.0
+python-dotenv>=1.0.0
 numpy>=1.24.0
 opencv-python>=4.8.0
-ultralytics>=8.0.0  # FastSAM, YOLO-World
-mediapipe>=0.10.0
-timm>=0.9.0
 
-# SEGMENTATION & VISION
-google-generativeai>=0.3.0
+# ML / Vision
+torch>=2.1.0
+torchvision>=0.16.0
+ultralytics>=8.0.0
 Pillow>=10.0.0
 
-# AUDIO PROCESSING
-sounddevice>=0.4.6
-scipy>=1.11.0
-librosa>=0.10.0
-pyaudio>=0.2.13
-SpeechRecognition>=3.10.0
+# Gemini Vision
+google-generativeai>=0.3.0
 
-# OBJECT TRACKING
-filterpy>=1.4.5
-scikit-image>=0.21.0
+# Emotion detection
+fer>=22.5.0
+tensorflow>=2.12.0
 
-# NATURAL LANGUAGE PROCESSING
-spacy>=3.6.0
+# Audio
+openai>=1.0.0
+webrtcvad>=2.0.10
 
-# SYSTEM & UTILITIES
-pynput>=1.7.6
-pydantic>=2.0.0
-loguru>=0.7.0
-rich>=13.0.0
-PyYAML>=6.0
-python-dotenv>=1.0.0
-
-# OPTIONAL: PERFORMANCE & DEBUGGING
-line_profiler>=4.0.0
-memory_profiler>=0.61.0
+# MediaPipe (body detection)
+mediapipe>=0.10.0
