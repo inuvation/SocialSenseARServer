@@ -64,10 +64,10 @@ Engines are built for specific resolutions (1008 or 784). The resolution must ma
 
 ```bash
 # Deploy to Modal cloud
-modal deploy modal_app.py
+modal deploy deploy/app.py
 
 # Development mode with hot reload
-modal serve modal_app.py
+modal serve deploy/app.py
 
 # Test Modal deployment with webcam
 python -u -m server.test_client --url wss://<your-modal-url>/ws --show
@@ -229,10 +229,10 @@ SocialSenseAR/
 │   │   └── Shaders/SegmentOverlay.shader
 │   └── Assets/StreamingAssets/story_dir/ # Demo story files (story.json, masks.bin, video)
 ├── tests/                          # Tests and benchmarks
-├── scripts/                        # Build scripts (TRT, ONNX)
+├── scripts/                        # Local TRT/ONNX build scripts
+├── deploy/                         # Modal cloud deploy (app.py, config.py, build_trt.py)
 ├── docs/                           # Technical documentation
 ├── config/                         # SAM3 metadata (TRT shapes)
-├── modal_app.py                    # Modal deployment
 └── requirements.txt                # Python dependencies
 ```
 

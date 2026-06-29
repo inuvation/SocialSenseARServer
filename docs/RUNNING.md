@@ -6,7 +6,7 @@ This doc explains how someone else can run the app **on their computer** after y
 
 ## What Is Safe to Push to GitHub
 
-- **Do push:** All code, `modal_app.py`, `modal_config.py`, `requirements.txt`, `.env.example`, this file.
+- **Do push:** All code, `deploy/`, `requirements.txt`, `.env.example`, this file.
 - **Do not push:** `.env` (it’s in `.gitignore`). Never commit real API keys or tokens.
 
 ---
@@ -53,7 +53,7 @@ cd <repo-name>
 modal token set --token-id <TOKEN_ID> --token-secret <TOKEN_SECRET>
 
 # Deploy and run
-modal deploy modal_app.py
+modal deploy deploy/app.py
 python -u -m server.test_client --url wss://<your-app-url>/ws --show
 ```
 
@@ -88,7 +88,7 @@ modal secret create socialsense-secrets \
   GEMINI_API_KEY=<value-you-sent>
 
 # 3) Deploy and run (their deployment URL will be under their account)
-modal deploy modal_app.py
+modal deploy deploy/app.py
 # Use the WebSocket URL printed or from Modal Dashboard for their app
 python tools/webcam_modal_client.py --url wss://<their-app-url>/ws --show
 ```

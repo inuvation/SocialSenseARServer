@@ -265,7 +265,7 @@ def run_deploy(state: dict):
         if src_pkg.exists() and not dst_pkg.exists():
             shutil.copytree(src_pkg, dst_pkg)
             log("Copied server/ package.")
-        shutil.copy2(server_backend / "modal_config.py", repo_dir / "modal_config.py")
+        shutil.copy2(server_backend / "deploy" / "config.py", repo_dir / "modal_config.py")
         shutil.copy2(Path(__file__).parent / "modal_deploy_wrapper.py",
                      repo_dir / "modal_deploy_wrapper.py")
         log("Copied Modal wrapper + config.")

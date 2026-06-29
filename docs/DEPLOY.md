@@ -32,11 +32,11 @@ If the secret already exists, update it in [Modal Dashboard](https://modal.com) 
 
 ## 2. Deploy
 
-From the **SocialSenseAR** directory (the one that contains `modal_app.py`, `server/`, and `config/`):
+From the **SocialSenseAR** directory (the one that contains `deploy/`, `server/`, and `config/`):
 
 ```bash
 cd /path/to/SocialSenseAR
-modal deploy modal_app.py
+modal deploy deploy/app.py
 ```
 
 Use the printed WebSocket URL in Unity (e.g. `wss://.../ws`).

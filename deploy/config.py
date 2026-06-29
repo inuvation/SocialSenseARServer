@@ -96,7 +96,7 @@ METRICS_LOG_PATH = None
 # ============================================================
 
 # TRT engines are built on Modal GPU and stored on the cache volume.
-# At container startup, modal_app.py copies them to /root/ for auto-detection.
+# At container startup, deploy/app.py copies them to /root/ for auto-detection.
 TRT_ENABLED = True  # Set False to skip engine loading (PyTorch fallback)
 TRT_ENGINE_DIR = f"/cache/trt_engines/{GPU_TYPE}"  # Per-GPU engines (not cross-compatible)
 

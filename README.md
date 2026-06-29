@@ -39,12 +39,14 @@ SocialSenseARServer/
 │   │   └── local_transcriber.py # faster-whisper (local)
 │   ├── encoding/rle.py         # uint16 LE RLE mask format
 │   └── proto/socialsense_pb2.py # Generated protobuf (Unity ↔ server contract)
-├── modal_app.py                # Modal cloud deployment
-├── modal_config.py             # Modal GPU / image / secret config
+├── deploy/
+│   ├── app.py                  # Modal cloud deployment entry
+│   ├── config.py               # Modal GPU / image / secret config
+│   └── build_trt.py            # One-shot TRT engine build on Modal
 ├── config/                     # SAM3 metadata (TRT input shapes)
 ├── scripts/
-│   ├── build_trt_engine.py     # Build FP32 TRT engine
-│   └── build_trt_int8.py       # Build INT8 TRT engine
+│   ├── build_trt_engine.py     # Build FP32 TRT engine (local)
+│   └── build_trt_int8.py       # Build INT8 TRT engine (local)
 ├── website/                    # Flask deployer UI (separate from server)
 └── tests/                      # pytest suites + benchmarks
 ```
@@ -73,7 +75,7 @@ SocialSenseARServer/
 | Voice planning   | Gemini 2.5 Flash (`google-genai`)                       |
 | Transport        | `websockets`, protobuf                                  |
 | Server runtime   | Python 3.12, asyncio                                    |
-| GPU deployment   | Modal (`modal_app.py`)                                  |
+| GPU deployment   | Modal (`deploy/app.py`)                                  |
 | Client           | Unity 6 (separate repo, included as submodule)          |
 
 ---
@@ -120,13 +122,13 @@ For Modal deployment, store the same keys in a Modal secret named `socialsense-s
 ## Modal Deployment
 
 ```bash
-modal deploy modal_app.py                         # deploy to Modal cloud
-modal serve modal_app.py                          # dev mode, hot reload
+modal deploy deploy/app.py                         # deploy to Modal cloud
+modal serve deploy/app.py                          # dev mode, hot reload
 python -u -m server.test_client \                 # point a webcam at it
     --url wss://<your-modal-url>/ws --show
 ```
 
-Pick a GPU via `MODAL_GPU=A10G` (default `A100`). See `modal_config.py` for valid values.
+Pick a GPU via `MODAL_GPU=A10G` (default `A100`). See `deploy/config.py` for valid values.
 
 ---
 

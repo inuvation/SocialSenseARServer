@@ -12,20 +12,24 @@ Architecture:
 - Same protocol as local server (drop-in replacement for Quest)
 
 Usage:
-    modal deploy modal_app.py           # Deploy to Modal cloud
-    modal serve modal_app.py            # Development mode (hot reload)
-    modal run modal_app.py              # Quick smoke test
+    modal deploy deploy/app.py          # Deploy to Modal cloud
+    modal serve deploy/app.py           # Development mode (hot reload)
+    modal run deploy/app.py             # Quick smoke test
 """
 
 import os
+import sys
 import logging
 import time
 from typing import Optional
 
 import modal
 
-# Modal infra config (GPU, volumes, secrets, TRT)
-import modal_config as config
+# Modal infra config (GPU, volumes, secrets, TRT) — sibling deploy/config.py.
+# Add deploy/ to sys.path so this works both when invoked as `modal deploy
+# deploy/app.py` from the repo root and when imported inside the container.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config
 
 # ============================================================
 # Modal App + Volume + Secrets
@@ -82,7 +86,7 @@ image = (
     .env({"TORCH_HOME": f"{config.CACHE_MOUNT_PATH}/torch"})
     .add_local_dir("server", remote_path="/root/server")
     .add_local_dir("config", remote_path="/root/config")
-    .add_local_file("modal_config.py", remote_path="/root/modal_config.py")
+    .add_local_file("deploy/config.py", remote_path="/root/config.py")
 )
 
 # ============================================================
@@ -129,7 +133,7 @@ class SocialSenseGPU:
 
         # --- Copy TRT engines from volume to /root/ for auto-detection ---
         try:
-            from modal_config import TRT_ENABLED, TRT_ENGINE_DIR
+            from config import TRT_ENABLED, TRT_ENGINE_DIR
         except ImportError:
             TRT_ENABLED = True
             TRT_ENGINE_DIR = "/cache/trt_engines"
@@ -473,7 +477,7 @@ class SocialSenseGPU:
 def main():
     """Smoke test: send one dummy frame to verify GPU pipeline works.
 
-    Usage: modal run modal_app.py
+    Usage: modal run deploy/app.py
     """
     import cv2
     import numpy as np

@@ -4,21 +4,25 @@ One-shot function: exports ONNX from PyTorch, builds TRT FP16 engines,
 and saves everything to the Modal volume for the deployed app to load.
 
 Usage:
-    modal run modal_build_trt.py          # Build both vision + decoder engines
-    modal run modal_build_trt.py --decoder-only  # Rebuild decoder only (faster)
+    modal run deploy/build_trt.py          # Build both vision + decoder engines
+    modal run deploy/build_trt.py --decoder-only  # Rebuild decoder only (faster)
 
 After building, redeploy:
-    modal deploy modal_app.py
+    modal deploy deploy/app.py
 """
 
 import os
+import sys
 import logging
 import time
 
 import modal
 
+# Modal infra config (sibling deploy/config.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 try:
-    import modal_config as config
+    import config
 except ImportError:
     class config:
         APP_NAME = "socialsense-ar-gpu"
@@ -89,7 +93,7 @@ image = (
     .env({"TORCH_HOME": f"{config.CACHE_MOUNT_PATH}/torch"})
     .add_local_dir("server", remote_path="/root/server")
     .add_local_dir("scripts", remote_path="/root/scripts")
-    .add_local_file("modal_config.py", remote_path="/root/modal_config.py")
+    .add_local_file("deploy/config.py", remote_path="/root/config.py")
 )
 
 
@@ -261,7 +265,7 @@ def build_trt_engines(decoder_only: bool = False):
         logger.info(f"  {f}: {size_mb:.1f} MB")
 
     logger.info("")
-    logger.info("Next: modal deploy modal_app.py")
+    logger.info("Next: modal deploy deploy/app.py")
     logger.info("The app will auto-copy engines from volume to /root/ at startup.")
 
 
@@ -270,12 +274,12 @@ def main(decoder_only: bool = False):
     """Build TRT engines on Modal GPU.
 
     Usage:
-        modal run modal_build_trt.py
-        modal run modal_build_trt.py --decoder-only
+        modal run deploy/build_trt.py
+        modal run deploy/build_trt.py --decoder-only
     """
     print("Starting TRT engine build on Modal A10G...")
     print("This will take ~15-20 minutes.")
     print()
     build_trt_engines.remote(decoder_only=decoder_only)
     print()
-    print("Done! Now run: modal deploy modal_app.py")
+    print("Done! Now run: modal deploy deploy/app.py")
