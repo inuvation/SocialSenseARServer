@@ -16,12 +16,12 @@ export GEMINI_API_KEY="..."         # For natural language understanding
 ## Start Server
 
 ```bash
-python -u -m server.main --device cuda --pipeline sam3
+python -u -m server.main --device cuda
 ```
 
 Wait for these messages:
 ```
-✓ Pipeline mode: SAM3 (text-prompted, no Gemini)
+✓ Pipeline: SAM3 (text-prompted)
 ✓ Whisper transcriber ready (model=whisper-1)
 ✓ Voice command planner ready (model=gemini-2.5-flash)
 ✓ Gemini scene understanding ready
@@ -32,7 +32,7 @@ Wait for these messages:
 ## Start Voice Client
 
 ```bash
-python -m server.test_client_voice
+python -u -m server.test_client --show --whisper
 ```
 
 Should see:
@@ -217,7 +217,7 @@ Any common object SAM3 can segment:
 
 Enable verbose logging:
 ```bash
-LOG_LEVEL=DEBUG python -u -m server.main --device cuda --pipeline sam3
+LOG_LEVEL=DEBUG python -u -m server.main --device cuda
 ```
 
 Shows:

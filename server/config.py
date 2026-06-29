@@ -1,5 +1,4 @@
 """Server configuration — single source of truth for all runtime defaults."""
-import os
 from dataclasses import dataclass
 from typing import Optional
 
@@ -41,15 +40,6 @@ class ServerConfig:
     gpu_id: int = 0
     device: str = "cuda"  # "cuda" or "cpu"
 
-    # Pipeline mode: "sam3" (default), "grounded-sam2", or "legacy"
-    pipeline_mode: str = "sam3"
-
-    # Grounded SAM2 (GroundingDINO detection + SAM2 masks — no API keys needed)
-    gdino_model: str = "IDEA-Research/grounding-dino-tiny"
-    sam2_model: str = "facebook/sam2-hiera-large"
-    gdino_box_threshold: float = 0.3
-    gdino_text_threshold: float = 0.25
-
     # SAM3 (text-prompted segmentation — requires HF gated access)
     sam3_model: str = "facebook/sam3"
     sam3_resolution: int = 1008          # TRT engine resolution: 1008 or 784 (must match exported engines)
@@ -75,17 +65,6 @@ class ServerConfig:
     dashboard_confidence_min: float = 0.10 # min confidence for debug dashboard display
     effect_confidence_min: float = 0.60    # min confidence for applying effects/masks to segments
 
-    # FastSAM (legacy mode — matches sam_gemini_voice.py defaults)
-    fastsam_model: str = "FastSAM-s.pt"
-    fastsam_conf: float = 0.50           # higher = fewer fragments on textured objects (paintings/screens)
-    fastsam_imgsz: int = 512            # matches original adaptive max (was 320)
-    fastsam_device: str = "cuda"
-
-    # MediaPipe (person + body part detection)
-    mediapipe_models_dir: str = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models"
-    )
-
     # Gemini Vision
     # Toggle vision-based scene understanding on/off.
     # When False, voice commands skip the Gemini Vision API call (Phase 1) and
@@ -96,7 +75,6 @@ class ServerConfig:
     gemini_model: str = "gemini-2.5-flash"
     gemini_planning_model: str = "gemini-2.5-flash-lite"  # Fast model for voice command parsing
     gemini_min_interval: float = 6.0    # seconds between scene understanding API calls
-    gemini_labeling_interval: float = 2.0  # seconds between Gemini labeling runs (legacy mode)
     gemini_max_calls_per_minute: int = 5
     gemini_label_cache_ttl: float = 30.0  # seconds
 
@@ -125,15 +103,6 @@ class ServerConfig:
     # OpenAI
     openai_summary_model: str = "gpt-4o-mini"
 
-    # PersonaPlex (speech-to-speech voice agent via NVIDIA PersonaPlex-7B)
-    personaplex_enabled: bool = False  # Off by default; enable to use PersonaPlex instead of faster-whisper
-    personaplex_url: str = "ws://localhost:8998/api/chat"  # Override with Modal URL or remote host
-    personaplex_voice_prompt: str = "NATF0.pt"
-    personaplex_text_temperature: float = 0.3  # Low temp = less creative/chatty
-    personaplex_text_topk: int = 10           # Narrow sampling = more predictable
-    personaplex_audio_temperature: float = 0.6  # Slightly lower for less variation
-    personaplex_audio_topk: int = 150         # Narrower audio sampling
-
     # Conversation Mode (inverted mask animation for active speaker focus)
     # When active: person mask is inverted so the dim/blur applies to EVERYTHING EXCEPT the speaker
     # This creates a "spotlight" effect: background dims, speaker stays clear
@@ -151,9 +120,5 @@ class ServerConfig:
     openai_api_key: Optional[str] = None
     gemini_api_key: Optional[str] = None
 
-    # Hugging Face tokens — separate tokens for PersonaPlex vs SAM3
-    # HF_PERSONAPLEX_TOKEN: gated access for nvidia/personaplex-7b-v1
-    # HF_SAM_TOKEN: gated access for facebook/sam3
-    # Both fall back to HF_TOKEN if the specific token is not set.
-    hf_personaplex_token: Optional[str] = None
+    # HF_SAM_TOKEN: gated access for facebook/sam3 (falls back to HF_TOKEN).
     hf_sam_token: Optional[str] = None

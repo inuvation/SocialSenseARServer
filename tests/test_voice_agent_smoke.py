@@ -265,8 +265,8 @@ def main():
         print("✓ All smoke tests passed!")
         print()
         print("Next steps:")
-        print("  1. Start server: python -u -m server.main --device cuda --pipeline sam3")
-        print("  2. Start client: python -m server.test_client_voice")
+        print("  1. Start server: python -u -m server.main --device cuda")
+        print("  2. Start client: python -u -m server.test_client --show --whisper")
         print("  3. Say: 'Hey Vibe, blur the laptop, thank you'")
         return 0
     else:

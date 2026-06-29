@@ -19,12 +19,9 @@ This doc explains how someone else can run the app **on their computer** after y
 2. **Modal Secret named `socialsense-secrets`**  
    The app expects a secret with the following keys:
    - `HF_SAM_TOKEN` — Hugging Face token for gated SAM3 model (`facebook/sam3`). **Required.**
-   - `HF_PERSONAPLEX_TOKEN` — Hugging Face token for PersonaPlex model (`nvidia/personaplex-7b-v1`). Required only if PersonaPlex is enabled.
-   - `HF_TOKEN` — Legacy fallback. Used if `HF_SAM_TOKEN` or `HF_PERSONAPLEX_TOKEN` are not set.
+   - `HF_TOKEN` — Legacy fallback. Used if `HF_SAM_TOKEN` is not set.
    - `OPENAI_API_KEY` (optional, for Whisper/voice transcription)
    - `GEMINI_API_KEY` (optional, for Gemini Vision scene understanding and command planning)
-   - `PERSONAPLEX_ENABLED` — Set to `true` to enable PersonaPlex voice backend (default: `false`)
-   - `PERSONAPLEX_URL` — PersonaPlex WebSocket URL (default: `ws://localhost:8998/api/chat`)
 
    At startup, the Modal container logs `SET` or `MISSING` for each token so you can verify.
 
@@ -57,7 +54,7 @@ modal token set --token-id <TOKEN_ID> --token-secret <TOKEN_SECRET>
 
 # Deploy and run
 modal deploy modal_app.py
-python tools/webcam_modal_client.py --url wss://<your-app-url>/ws --show
+python -u -m server.test_client --url wss://<your-app-url>/ws --show
 ```
 
 **Caveat:** Anyone with this token has full access to your Modal account (billing, secrets, apps). Only share with people you trust; consider Option B for others.
@@ -87,7 +84,6 @@ modal setup
 # 2) Create a secret with the same name and keys you provided
 modal secret create socialsense-secrets \
   HF_SAM_TOKEN=<value-you-sent> \
-  HF_PERSONAPLEX_TOKEN=<value-you-sent> \
   OPENAI_API_KEY=<value-you-sent> \
   GEMINI_API_KEY=<value-you-sent>
 

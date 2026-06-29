@@ -11,14 +11,8 @@ SocialSenseAR is a real-time AR segmentation system for Meta Quest 3. The Quest 
 ### Running the Server
 
 ```bash
-# Standard mode (SAM3 + Voice Agent) - always use -u for unbuffered output
-python -u -m server.main --device cuda --pipeline sam3
-
-# Legacy mode (FastSAM + MediaPipe + Gemini)
-python -u -m server.main --device cuda --pipeline legacy
-
-# Grounded-SAM2 mode (GroundingDINO + SAM2)
-python -u -m server.main --device cuda --pipeline grounded-sam2
+# SAM3 + Voice Agent - always use -u for unbuffered output
+python -u -m server.main --device cuda
 
 # Debug logging
 LOG_LEVEL=DEBUG python -u -m server.main --device cuda
@@ -26,16 +20,14 @@ LOG_LEVEL=DEBUG python -u -m server.main --device cuda
 
 **Important**: The `-u` flag is critical on Windows to prevent buffered output that makes the server appear frozen.
 
-**Server flags**: `--host`, `--port`, `--device cuda|cpu`, `--gpu-id`, `--no-audio`, `--no-emotion`, `--stub` (no ML models), `--pipeline sam3|grounded-sam2|legacy`.
+**Server flags**: `--host`, `--port`, `--device cuda|cpu`, `--gpu-id`, `--no-audio`, `--no-emotion`, `--stub` (no ML models).
 
 ### Testing Without Quest
 
 ```bash
-# Test with webcam and voice control
-python -m server.test_client_voice
-
-# Test with webcam only (keyboard controls)
+# Webcam test client (keyboard + optional voice via --whisper)
 python -u -m server.test_client --show
+python -u -m server.test_client --show --whisper
 ```
 
 Say "Hey Vibe, blur the laptop, thank you" to test voice control.
@@ -78,76 +70,10 @@ modal deploy modal_app.py
 modal serve modal_app.py
 
 # Test Modal deployment with webcam
-python tools/webcam_modal_client.py --url wss://<your-modal-url>/ws --show
+python -u -m server.test_client --url wss://<your-modal-url>/ws --show
 ```
 
 Modal deployment requires a Modal secret named `socialsense-secrets` containing all required API keys.
-
-### Story Rendering Pipeline (Video → Masks → Rendered Output)
-
-Two-step pipeline for processing videos with SAM3 segmentation and rendering effects.
-
-**Step 1: Process video** (get SAM3 masks via server)
-
-```bash
-# Via Modal cloud GPU (recommended)
-python -u -m tools.video_processor \
-    --input story/my_video.mp4 \
-    --output story/ \
-    --server-url wss://<your-modal-url>/ws \
-    --transcribe-audio \
-    --progress
-
-# Via local server (must be running on port 8765)
-python -u -m tools.video_processor \
-    --input story/my_video.mp4 \
-    --output story/ \
-    --server-url ws://localhost:8765 \
-    --transcribe-audio \
-    --progress
-
-# Locally without server (requires CUDA GPU)
-python -u -m tools.video_processor \
-    --input story/my_video.mp4 \
-    --output story/ \
-    --local --device cuda \
-    --prompts "person,laptop" \
-    --progress
-```
-
-This produces `story.json` + `masks.bin` in the output directory. With `--transcribe-audio`, voice commands in the video are detected and added to the effects timeline.
-
-**Step 2: Render with effects** (Python preview/export)
-
-```bash
-python -u -m tools.story_renderer \
-    --story story/ \
-    --output story/rendered.mp4 \
-    --mode all
-```
-
-Modes: `outline` (mask outlines only), `filled` (solid color fills), `effects` (voice-commanded effects only), `all` (outlines + effects).
-
-**Step 3: Copy to Unity for demo playback**
-
-```bash
-# Copy story files to Unity StreamingAssets
-cp story/story.json unity-client/Assets/StreamingAssets/story_dir/
-cp story/masks.bin unity-client/Assets/StreamingAssets/story_dir/
-cp story/my_video.mp4 unity-client/Assets/StreamingAssets/story_dir/
-```
-
-The video filename must match the `source_video` field in `story.json` metadata (set automatically during processing).
-
-**Step 4: Play in Unity**
-
-1. Open `unity-client/` in Unity Editor
-2. Menu: `SocialSense → Create Demo Playback Scene` (creates `Assets/DemoPlayback.unity`)
-3. Set Game view to 1080x1920 (portrait)
-4. Press Play — video plays with SAM3 mask overlays and voice-commanded effects
-5. Press `R` to toggle frame capture (exports to `demo_frames/` via ffmpeg)
-
-StoryPlayback reads the video filename from `story.json` metadata automatically.
 
 ### Dashboard
 
@@ -177,7 +103,7 @@ Quest 3 (Unity)                     GPU Server (Python)
 
 **Core flow**:
 1. `websocket_server.py` - Async WebSocket server, protobuf serialization, response caching, serves dashboard at `/dashboard`
-2. `pipeline/orchestrator.py` - SAM background thread (~3.8 FPS), tracking (centroid+IoU matching), RLE encoding at 75% resolution, Gemini labeling
+2. `pipeline/orchestrator.py` - SAM background thread, tracking (centroid+IoU matching), RLE encoding
 3. `vision/sam3_segmenter.py` - SAM3 TRT or PyTorch inference
 4. `vision/sam3_trt.py` - TensorRT engine wrapper
 5. `encoding/rle.py` - uint16 LE run-length encoding (always starts with background run)
@@ -186,7 +112,6 @@ Quest 3 (Unity)                     GPU Server (Python)
 **Voice pipeline** (optional, enabled by default):
 - `audio/voice_agent.py` - WakeWordGate ("Hey Vibe") → UtteranceAssembler → VoiceCommandPlanner (Gemini) → effect execution
 - `audio/transcriber.py` - Whisper-based transcription (cloud or local)
-- `audio/personaplex_voice_agent.py` + `audio/personaplex_bridge.py` - Alternative speech-to-speech via NVIDIA PersonaPlex-7B
 
 **Config**: `server/config.py` - `ServerConfig` dataclass is the single source of truth for all tunables (SAM resolution, confidence thresholds, tracking params, RLE scaling, effect settings, etc.)
 
@@ -258,17 +183,10 @@ HF_SAM_TOKEN=...        # Gated access for facebook/sam3
 
 Optional:
 ```bash
-PERSONAPLEX_ENABLED=true           # Enable PersonaPlex speech-to-speech backend
-HF_PERSONAPLEX_TOKEN=...           # Gated access for nvidia/personaplex-7b-v1
-PERSONAPLEX_URL=ws://...           # PersonaPlex WebSocket endpoint
 LOG_LEVEL=DEBUG                    # Enable debug logging
 ```
 
 For Modal deployment, add these to a Modal secret named `socialsense-secrets`.
-
-## PersonaPlex Integration
-
-The `personaPlex/` directory contains an alternative implementation using NVIDIA PersonaPlex-7B for speech-to-speech voice interaction (instead of Gemini + Whisper). Same server architecture, different voice backend. Enable with `PERSONAPLEX_ENABLED=true` in `.env`.
 
 ## Key Documentation
 
@@ -296,9 +214,7 @@ SocialSenseAR/
 │   │   ├── sam3_trt.py             # TensorRT wrapper
 │   │   └── segment_data.py         # SegmentData class
 │   ├── audio/
-│   │   ├── voice_agent.py          # Gemini-based voice agent
-│   │   ├── personaplex_voice_agent.py
-│   │   └── personaplex_bridge.py
+│   │   └── voice_agent.py          # Gemini-based voice agent
 │   ├── encoding/rle.py             # RLE encode/decode
 │   └── proto/socialsense_pb2.py    # Generated protobuf
 ├── unity-client/
@@ -314,14 +230,8 @@ SocialSenseAR/
 │   └── Assets/StreamingAssets/story_dir/ # Demo story files (story.json, masks.bin, video)
 ├── tests/                          # Tests and benchmarks
 ├── scripts/                        # Build scripts (TRT, ONNX)
-├── tools/                          # Client utilities + story pipeline
-│   ├── video_processor.py          # Video → SAM3 masks (story.json + masks.bin)
-│   ├── story_renderer.py           # Render masks + effects onto video
-│   └── story_schema.py             # Story data format, load/save, effect resolver
-├── story/                          # Working directory for video processing
 ├── docs/                           # Technical documentation
 ├── config/                         # SAM3 metadata (TRT shapes)
-├── personaPlex/                    # PersonaPlex alternative voice backend
 ├── modal_app.py                    # Modal deployment
 └── requirements.txt                # Python dependencies
 ```

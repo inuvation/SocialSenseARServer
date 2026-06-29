@@ -1,188 +1,139 @@
-# SocialSenseAR - Vision Server
+# SocialSenseAR Server
 
-Real-time segmentation server for AR glasses. Runs FastSAM + MediaPipe on a GPU PC, streams results to Meta Quest 3 via WebSocket + protobuf.
+A GPU server that runs SAM3 text-prompted segmentation on incoming video frames and streams per-object masks + voice-driven effects back to a Meta Quest 3 (or webcam) client over WebSocket.
 
-## Architecture
-
-```
-Quest 3 (Unity)                    GPU PC (Python)
-┌──────────────┐    WebSocket     ┌──────────────────┐
-│ Camera JPEG  │ ────────────────>│ FastSAM + MediaPipe
-│              │                  │ + Gemini Vision   │
-│ Overlay RGBA │ <────────────────│ Protobuf + RLE    │
-└──────────────┘                  └──────────────────┘
-```
-
-### Server modules (`server/`)
-
-| File | Responsibility | Safe to edit? |
-|------|---------------|---------------|
-| `websocket_server.py` | WebSocket + protobuf serialization | CONTRACT (Unity depends on this) |
-| `proto/socialsense_pb2.py` | Protobuf schema | CONTRACT |
-| `encoding/rle.py` | RLE mask encoding (uint16 LE) | CONTRACT |
-| `vision/fastsam_segmenter.py` | FastSAM inference + orchestration | Yes |
-| `vision/mediapipe_detector.py` | Person/face/hands/pose detection | Yes |
-| `vision/semantic_labeler.py` | Position/size heuristic labels | Yes |
-| `vision/mask_refinement.py` | Bilateral + GrabCut refinement | Yes |
-| `vision/gemini_labeler.py` | Gemini Vision API labeling | Yes |
-| `pipeline/orchestrator.py` | Threading, caching, tracking | Yes |
-| `config.py` | All tunables | Yes |
-| `test_client.py` | Webcam test client (no headset) | Yes |
-
-**CONTRACT** files: changing these requires updating the Unity C# side.
-**Safe** files: edit freely without affecting the headset.
-
-## Features
-
-- **SAM3 Text-Prompted Segmentation**: Segment only requested objects (no "scan everything")
-- **Voice Agent Pipeline**: Natural language control via "Hey Vibe" wake word
-- **Per-Object Effects**: Blur, dim, pixelate, highlight individual objects
-- **Full-Screen Filters**: Global dim/warm/cool/night modes
-- **Persistent Effects**: Objects remain tracked even when leaving/reentering view
-- **Real-Time Dashboard**: Live visualization of effects + voice agent state
+---
 
 ## Quick Start
 
-### 1. Install dependencies
-
 ```bash
 pip install -r requirements.txt
-
-# For voice agent (optional)
-pip install sounddevice  # microphone capture for test client
+cp .env.example .env                              # fill in GEMINI_API_KEY, OPENAI_API_KEY, HF_SAM_TOKEN
+python -u -m server.main --device cuda            # run server on :8765
+python -u -m server.test_client --show            # webcam client (keyboard)
+python -u -m server.test_client --show --whisper  # webcam client + voice ("Hey Vibe, blur the laptop, thank you")
 ```
 
-### 2. Set API keys
+Open `http://localhost:8765/dashboard` for live FPS, active effects, and voice agent state.
 
-Create a `.env` file in the project root:
+---
+
+## Structure
+
 ```
-GEMINI_API_KEY=your-key-here       # Required for voice agent reasoning
-OPENAI_API_KEY=your-key-here       # Required for voice transcription (Whisper)
+SocialSenseARServer/
+├── server/
+│   ├── main.py                 # Entry point + CLI
+│   ├── config.py               # ServerConfig — all tunables in one place
+│   ├── websocket_server.py     # WebSocket + protobuf + dashboard
+│   ├── dashboard.py            # Dashboard HTML/JS
+│   ├── test_client.py          # Webcam test client (no headset needed)
+│   ├── pipeline/
+│   │   └── orchestrator.py     # SAM background loop, tracking, RLE encoding
+│   ├── vision/
+│   │   ├── sam3_segmenter.py   # SAM3 PyTorch / TRT inference
+│   │   └── sam3_trt.py         # TensorRT engine wrapper
+│   ├── audio/
+│   │   ├── voice_agent.py      # Wake-word gate + utterance assembler + planner
+│   │   ├── transcriber.py      # OpenAI Whisper (cloud)
+│   │   └── local_transcriber.py # faster-whisper (local)
+│   ├── encoding/rle.py         # uint16 LE RLE mask format
+│   └── proto/socialsense_pb2.py # Generated protobuf (Unity ↔ server contract)
+├── modal_app.py                # Modal cloud deployment
+├── modal_config.py             # Modal GPU / image / secret config
+├── config/                     # SAM3 metadata (TRT input shapes)
+├── scripts/
+│   ├── build_trt_engine.py     # Build FP32 TRT engine
+│   └── build_trt_int8.py       # Build INT8 TRT engine
+├── website/                    # Flask deployer UI (separate from server)
+└── tests/                      # pytest suites + benchmarks
 ```
 
-### 3. Download models
+`server/config.py`, `server/proto/socialsense_pb2.py`, `server/encoding/rle.py`, and `server/websocket_server.py` are the contract files — changing them means updating the Unity C# side too.
 
-Place these in the project root and `models/` directory:
-- `FastSAM-s.pt` (root) - from [ultralytics](https://github.com/ultralytics/ultralytics)
-- `models/selfie_segmenter.tflite` - from [MediaPipe](https://developers.google.com/mediapipe)
-- `models/face_landmarker.task`
-- `models/hand_landmarker.task`
-- `models/pose_landmarker_full.task`
+---
 
-### 4. Run the server
+## How It Works
 
-**Standard mode (SAM3 + Voice Agent):**
+1. The client (Quest or webcam) captures a frame, JPEG-encodes it, and sends a protobuf `ClientMessage` over WebSocket.
+2. `websocket_server.py` parses the message and hands the JPEG bytes to `PipelineOrchestrator.process_frame`.
+3. A background thread runs SAM3 continuously on the most recent frame; `process_frame` returns the cached mask set instantly.
+4. The orchestrator tracks each mask across frames (centroid + IoU), encodes them as RLE, applies any active voice-commanded effects, and packages a `ServerMessage`.
+5. Audio chunks from the client feed `VoiceAgent`, which uses Whisper for transcription and Gemini for command planning. New effects mutate the orchestrator's effect map and ride out with the next frame's response.
+6. The client decodes the RLE masks, composites them with the camera passthrough, and renders the requested per-object effects.
+
+---
+
+## Tech Stack
+
+| Component        | Stack                                                   |
+|------------------|---------------------------------------------------------|
+| Segmentation     | SAM3 (`facebook/sam3`), PyTorch, TensorRT               |
+| Voice transcription | OpenAI Whisper (cloud) or `faster-whisper` (local)   |
+| Voice planning   | Gemini 2.5 Flash (`google-genai`)                       |
+| Transport        | `websockets`, protobuf                                  |
+| Server runtime   | Python 3.12, asyncio                                    |
+| GPU deployment   | Modal (`modal_app.py`)                                  |
+| Client           | Unity 6 (separate repo, included as submodule)          |
+
+---
+
+## CLI Flags
+
+| Flag           | Default    | Description                                       |
+|----------------|------------|---------------------------------------------------|
+| `--host`       | `0.0.0.0`  | Bind address                                       |
+| `--port`       | `8765`     | WebSocket port                                     |
+| `--device`     | `cuda`     | `cuda` or `cpu`                                    |
+| `--gpu-id`     | `0`        | GPU index                                          |
+| `--no-audio`   | off        | Disable the voice agent pipeline                   |
+| `--no-emotion` | off        | Disable emotion detection                          |
+| `--stub`       | off        | Run without ML models (smoke testing)              |
+| `--debug-view` | off        | Open an OpenCV preview window on the server        |
+| `--metrics-log`| `None`     | JSONL path for per-frame metrics                   |
+
+SAM resolution and confidence thresholds live in `server/config.py` (`sam3_resolution`, `sam3_confidence_threshold`).
+
+---
+
+## Environment Variables
+
+Required:
+
+| Variable          | Default | Description                                    |
+|-------------------|---------|------------------------------------------------|
+| `GEMINI_API_KEY`  | —       | Voice command planning + scene understanding    |
+| `OPENAI_API_KEY`  | —       | Whisper transcription (when `transcriber_backend="cloud"`) |
+| `HF_SAM_TOKEN`    | —       | Gated access for `facebook/sam3` on HuggingFace |
+
+Optional:
+
+| Variable        | Default | Description                              |
+|-----------------|---------|------------------------------------------|
+| `AUDIO_ENABLED` | `true`  | Set `false` to skip voice pipeline init  |
+| `LOG_LEVEL`     | `INFO`  | Set `DEBUG` for per-stage timing logs    |
+
+For Modal deployment, store the same keys in a Modal secret named `socialsense-secrets`.
+
+---
+
+## Modal Deployment
+
 ```bash
-python -u -m server.main --device cuda --pipeline sam3
+modal deploy modal_app.py                         # deploy to Modal cloud
+modal serve modal_app.py                          # dev mode, hot reload
+python -u -m server.test_client \                 # point a webcam at it
+    --url wss://<your-modal-url>/ws --show
 ```
 
-**Legacy mode (FastSAM + MediaPipe + Gemini):**
-```bash
-python -u -m server.main --device cuda
-```
+Pick a GPU via `MODAL_GPU=A10G` (default `A100`). See `modal_config.py` for valid values.
 
-### 5. Test without a headset
+---
 
-**With voice control:**
-```bash
-python -m server.test_client_voice
-```
-Say "Hey Vibe, blur the laptop, thank you" to test!
+## Key Docs
 
-**Without voice (keyboard only):**
-```bash
-python -m server.test_client
-```
-
-## Voice Agent
-
-Control segmentation and effects using natural language! See [VOICE_AGENT.md](./docs/VOICE_AGENT.md) for complete documentation.
-
-**Quick example:**
-```
-You: "Hey Vibe, my environment is too bright and overstimulating, dim it, thank you"
-Server: ✓ Applied dim filter
-        ✓ Applied dim to lamp, window, screen
-```
-
-**Features:**
-- Wake word: "Hey Vibe"
-- End phrase: "Thank you"
-- Natural language understanding (Gemini)
-- On-demand scene analysis (Gemini Vision)
-- Persistent effects across frames
-- No "scan everything" — segments only requested objects
-
-## Server Flags
-
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--host` | `0.0.0.0` | Bind address |
-| `--port` | `8765` | WebSocket port |
-| `--device` | `cuda` | `cuda` or `cpu` |
-| `--gpu-id` | `0` | GPU index |
-| `--no-audio` | | Disable audio pipeline |
-| `--no-emotion` | | Disable emotion detection |
-| `--stub` | | Run without ML models (for testing) |
-
-SAM confidence and resolution are set in `server/config.py` (`fastsam_conf`, `fastsam_imgsz`).
-
-## Debug Logging
-
-Each vision module logs its own timing at DEBUG level. Set `LOG_LEVEL` to see per-stage breakdowns:
-
-```bash
-# Windows
-set LOG_LEVEL=DEBUG && python -m server.main --device cuda
-
-# Linux/Mac
-LOG_LEVEL=DEBUG python -m server.main --device cuda
-```
-
-- **MediaPipe**: selfie, face, hands, pose timing per frame
-- **Mask refinement**: bilateral, morphology, GrabCut per mask
-- **Semantic labeler**: label decision + area/aspect/position per mask
-- **FastSAM segmenter**: aggregated timing every 10th frame
-
-## Project Structure
-
-```
-├── .env.example             # Env var template (copy to .env)
-├── .gitignore
-├── README.md
-├── requirements.txt         # Python dependencies
-├── modal_app.py             # Modal GPU deployment
-├── modal_config.py          # Modal/config (GPU, SAM3, etc.)
-├── config/                  # SAM3 metadata (TRT shapes, etc.)
-│   ├── sam3_meta.json
-│   ├── sam3_meta_784.json
-│   └── sam3_meta_1008.json
-├── docs/                    # All documentation
-│   ├── RUNNING.md           # How to run (incl. Modal + secrets)
-│   ├── BUILD.md             # TRT/ONNX build
-│   ├── MODAL_*.md           # Modal setup & deployment
-│   ├── VOICE_AGENT.md
-│   └── ...
-├── scripts/                 # Build and one-off scripts
-│   ├── build_trt_engine.py
-│   ├── build_trt_int8.py
-│   └── sam_gemini_voice.py
-├── tests/                   # Test and benchmark runners
-│   ├── test_fps.py
-│   ├── test_voice_agent_smoke.py
-│   ├── test_local.bat
-│   └── ...
-├── tools/                   # Client and dev tools
-│   ├── webcam_modal_client.py
-│   ├── monitor_modal.sh
-│   └── quest_recorder/
-├── cache/                   # Generated (gitignored): benchmarks, TRT cache
-├── server/                  # Core server package
-│   ├── main.py
-│   ├── config.py
-│   ├── websocket_server.py
-│   ├── test_client.py
-│   ├── proto/, encoding/, pipeline/, vision/, audio/
-│   └── ...
-└── models/                  # MediaPipe/FastSAM models (not committed)
-```
+- `docs/RUNNING.md` — Modal + secrets setup
+- `docs/BUILD.md` — TensorRT engine export
+- `docs/VOICE_AGENT.md` — voice command syntax and examples
+- `docs/TUNING_GUIDE.md` — perf tuning reference
+- `docs/OPTIMIZATIONS.md` — SAM3 optimization history

@@ -1,14 +1,10 @@
-"""Pipeline orchestrator — ties FastSAM + Gemini + RLE + audio together.
+"""Pipeline orchestrator — SAM3 + voice agent + RLE + tracking.
 
 60 fps design:
 - SAM runs continuously in a background thread (as fast as GPU allows)
-- Gemini labeling runs in background thread every 3.0s
 - process_frame() pre-decodes JPEG (~2ms) then returns cached result
 - JPEG decode overlaps with SAM GPU work (effectively free)
 - SAM thread picks up pre-decoded BGR frames (no decode overhead)
-
-The segmenter now contains the EXACT logic from sam_gemini_voice.py:
-MediaPipe selfie/face/hands/pose + FastSAM + mask refinement + semantic labeling.
 
 Interface expected by websocket_server.py:
     result = pipeline.process_frame(jpeg_data, width, height, frame_id)
@@ -56,112 +52,58 @@ class PipelineOrchestrator:
     def __init__(self, config: ServerConfig):
         self.config = config
 
-        # Vision components — conditional on pipeline mode
-        if config.pipeline_mode == "grounded-sam2":
-            from server.vision.grounded_sam2_segmenter import GroundedSAM2Segmenter
-            self._segmenter = GroundedSAM2Segmenter(config)
-            self._labeler = None  # GroundingDINO provides labels
-            logger.info("Pipeline mode: Grounded SAM2 (GroundingDINO + SAM2)")
-        elif config.pipeline_mode == "sam3":
-            from server.vision.sam3_segmenter import SAM3Segmenter
-            self._segmenter = SAM3Segmenter(config)
-            self._labeler = None  # SAM3 text prompts ARE labels
-            logger.info("Pipeline mode: SAM3 (text-prompted, no Gemini)")
-        else:
-            from server.vision.fastsam_segmenter import FastSAMSegmenter
-            from server.vision.gemini_labeler import GeminiLabeler
-            self._segmenter = FastSAMSegmenter(config)
-            self._labeler = GeminiLabeler(config)
-            logger.info("Pipeline mode: Legacy (FastSAM + MediaPipe + Gemini)")
+        # Vision: SAM3 (text-prompted segmentation)
+        from server.vision.sam3_segmenter import SAM3Segmenter
+        self._segmenter = SAM3Segmenter(config)
+        self._labeler = None  # SAM3 text prompts ARE labels
+        logger.info("Pipeline: SAM3 (text-prompted)")
 
         # Audio / Voice Agent components
         self._voice_agent = None
-        self._personaplex_bridge = None  # PersonaPlex bridge (if enabled)
         self._transcriber = None
         self._voice_planner = None
         self._scene_understanding = None
 
         if config.audio_enabled:
-            if config.personaplex_enabled:
-                # --- Hybrid: Whisper (commands) + PersonaPlex (voice responses) ---
-                from server.audio.personaplex_bridge import PersonaPlexBridge
-                from server.audio.personaplex_voice_agent import PersonaPlexVoiceAgent, PERSONAPLEX_SYSTEM_PROMPT
+            from server.audio.voice_agent import VoiceAgent, VoiceCommandPlanner
+            from server.vision.gemini_scene_understanding import GeminiSceneUnderstanding
 
-                self._personaplex_bridge = PersonaPlexBridge(
-                    url=config.personaplex_url,
-                    text_prompt=PERSONAPLEX_SYSTEM_PROMPT,
-                    voice_prompt=config.personaplex_voice_prompt,
-                    text_temperature=config.personaplex_text_temperature,
-                    text_topk=config.personaplex_text_topk,
-                    audio_temperature=config.personaplex_audio_temperature,
-                    audio_topk=config.personaplex_audio_topk,
-                )
-
-                # Gemini planner for command extraction
-                from server.audio.voice_agent import VoiceCommandPlanner
-                self._voice_planner = VoiceCommandPlanner(
-                    api_key=config.gemini_api_key,
-                    model=config.gemini_planning_model,
-                )
-
-                # Local Whisper transcriber for accurate user speech-to-text
+            # Conditional transcriber: local (faster-whisper) or cloud (OpenAI)
+            if config.transcriber_backend == "local":
                 from server.audio.local_transcriber import LocalTranscriber
                 self._transcriber = LocalTranscriber(
                     listening_model=config.whisper_listening_model,
                     recording_model=config.whisper_recording_model,
                     beam_size=config.whisper_beam_size,
                 )
-                logger.info("Transcriber: local (faster-whisper) for PersonaPlex hybrid mode")
-
-                self._voice_agent = PersonaPlexVoiceAgent(
-                    bridge=self._personaplex_bridge,
-                    config=config,
-                    planner=self._voice_planner,
-                    transcriber=self._transcriber,
-                )
-                self._voice_agent.set_on_command_callback(self._on_voice_command)
-                logger.info("Voice agent: hybrid (Whisper commands + PersonaPlex voice)")
+                logger.info("Transcriber: local (faster-whisper)")
             else:
-                # --- Standard voice backend (faster-whisper / OpenAI Whisper + Gemini planning) ---
-                from server.audio.voice_agent import VoiceAgent, VoiceCommandPlanner
-                from server.vision.gemini_scene_understanding import GeminiSceneUnderstanding
-
-                # Conditional transcriber: local (faster-whisper) or cloud (OpenAI)
-                if config.transcriber_backend == "local":
-                    from server.audio.local_transcriber import LocalTranscriber
-                    self._transcriber = LocalTranscriber(
-                        listening_model=config.whisper_listening_model,
-                        recording_model=config.whisper_recording_model,
-                        beam_size=config.whisper_beam_size,
-                    )
-                    logger.info("Transcriber: local (faster-whisper)")
-                else:
-                    from server.audio.transcriber import WhisperTranscriber
-                    self._transcriber = WhisperTranscriber(
-                        api_key=config.openai_api_key,
-                        model=config.whisper_model,
-                    )
-                    logger.info("Transcriber: cloud (OpenAI Whisper)")
-
-                self._voice_planner = VoiceCommandPlanner(
-                    api_key=config.gemini_api_key,
-                    model=config.gemini_planning_model,
+                from server.audio.transcriber import WhisperTranscriber
+                self._transcriber = WhisperTranscriber(
+                    api_key=config.openai_api_key,
+                    model=config.whisper_model,
                 )
-                self._scene_understanding = GeminiSceneUnderstanding(
-                    api_key=config.gemini_api_key,
-                    model=config.gemini_model,
-                )
+                logger.info("Transcriber: cloud (OpenAI Whisper)")
 
-                self._voice_agent = VoiceAgent(
-                    transcriber=self._transcriber,
-                    planner=self._voice_planner,
-                    scene_understanding=self._scene_understanding,
-                    config=config,
-                )
-                self._voice_agent.set_on_command_callback(self._on_voice_command)
-                if hasattr(self._voice_agent, "set_verification_frame_provider"):
-                    self._voice_agent.set_verification_frame_provider(self._get_composite_for_verification)
-                logger.info("Voice agent pipeline created (will initialize on first frame)")
+            self._voice_planner = VoiceCommandPlanner(
+                api_key=config.gemini_api_key,
+                model=config.gemini_planning_model,
+            )
+            self._scene_understanding = GeminiSceneUnderstanding(
+                api_key=config.gemini_api_key,
+                model=config.gemini_model,
+            )
+
+            self._voice_agent = VoiceAgent(
+                transcriber=self._transcriber,
+                planner=self._voice_planner,
+                scene_understanding=self._scene_understanding,
+                config=config,
+            )
+            self._voice_agent.set_on_command_callback(self._on_voice_command)
+            if hasattr(self._voice_agent, "set_verification_frame_provider"):
+                self._voice_agent.set_verification_frame_provider(self._get_composite_for_verification)
+            logger.info("Voice agent pipeline created (will initialize on first frame)")
         else:
             logger.info("Audio disabled — voice agent not created")
 
@@ -239,19 +181,12 @@ class PipelineOrchestrator:
 
         # Initialize voice agent components
         if self._voice_agent is not None:
-            if self.config.personaplex_enabled:
-                # PersonaPlex path — bridge handles its own connection lifecycle
-                self._voice_agent.start()
-                t_voice = time.perf_counter()
-                logger.info(f"  PersonaPlex voice agent init: {(t_voice - t_lbl)*1000:.0f}ms")
-            else:
-                # Standard path — transcriber + planner + scene understanding
-                self._transcriber.initialize()
-                self._voice_planner.initialize()
-                self._scene_understanding.initialize()
-                self._voice_agent.start()
-                t_voice = time.perf_counter()
-                logger.info(f"  Voice agent init: {(t_voice - t_lbl)*1000:.0f}ms")
+            self._transcriber.initialize()
+            self._voice_planner.initialize()
+            self._scene_understanding.initialize()
+            self._voice_agent.start()
+            t_voice = time.perf_counter()
+            logger.info(f"  Voice agent init: {(t_voice - t_lbl)*1000:.0f}ms")
         else:
             t_voice = t_lbl
 
@@ -1091,16 +1026,6 @@ class PipelineOrchestrator:
         """
         if self._voice_agent is not None:
             self._voice_agent.ingest_audio(pcm16_data, sample_rate, num_samples)
-
-    def get_audio_response(self):
-        """Get audio response from PersonaPlex (PCM16 16kHz bytes), or None.
-        
-        Only available when PersonaPlex is the voice backend.
-        Returns None when no audio is available or PersonaPlex is disabled.
-        """
-        if self._voice_agent is not None and hasattr(self._voice_agent, 'get_audio_response'):
-            return self._voice_agent.get_audio_response()
-        return None
 
     def get_conversation_state(self) -> dict:
         """Get conversation state for protobuf (includes voice agent state)."""

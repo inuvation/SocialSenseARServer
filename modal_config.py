@@ -12,7 +12,7 @@ import os
 
 # GPU type to use. Options:
 # - "A10G": 24GB VRAM, ~$1.10/hr (RECOMMENDED - best value)
-# - "A100": 40GB VRAM, ~$3.70/hr (recommended when PersonaPlex is enabled; SAM3+PersonaPlex share GPU)
+# - "A100": 40GB VRAM, ~$3.70/hr
 # - "A100-80GB": 80GB VRAM, ~$4.50/hr (unnecessary for this workload)
 # - "L4": 24GB VRAM, ~$0.70/hr (budget option, slightly slower)
 # - "T4": 16GB VRAM, ~$0.50/hr (minimum viable, tight VRAM)
@@ -48,8 +48,6 @@ CACHE_MOUNT_PATH = "/cache"
 # - OPENAI_API_KEY: For Whisper transcription
 # - GEMINI_API_KEY or GOOGLE_API_KEY: For scene understanding
 # - HF_SAM_TOKEN: For gated SAM3 model (facebook/sam3) — falls back to HF_TOKEN
-# - HF_PERSONAPLEX_TOKEN: For PersonaPlex model (nvidia/personaplex-7b-v1) — falls back to HF_TOKEN
-# - HF_TOKEN: Legacy fallback used if specific tokens above are not set
 SECRET_NAME = "socialsense-secrets"
 
 # ============================================================
