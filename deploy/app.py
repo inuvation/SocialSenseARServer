@@ -84,6 +84,9 @@ image = (
     .env({"HF_HOME": f"{config.CACHE_MOUNT_PATH}/huggingface"})
     .env({"TRANSFORMERS_CACHE": f"{config.CACHE_MOUNT_PATH}/huggingface"})
     .env({"TORCH_HOME": f"{config.CACHE_MOUNT_PATH}/torch"})
+    # torch.compile + dynamo throws "name 'torch' is not defined" with this
+    # torch/transformers combo (no TRT on Modal); eager mode works fine.
+    .env({"SAM3_DISABLE_COMPILE": "1"})
     .add_local_dir("server", remote_path="/root/server")
     .add_local_dir("config", remote_path="/root/config")
     .add_local_file("deploy/config.py", remote_path="/root/config.py")

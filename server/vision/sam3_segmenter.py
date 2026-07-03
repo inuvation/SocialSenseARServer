@@ -30,6 +30,7 @@ import logging
 import threading
 import cv2
 import numpy as np
+import torch  # module-level so torch.compile/dynamo can resolve `torch` in globals
 
 from server.vision.segment_data import SegmentData
 
@@ -451,6 +452,10 @@ class SAM3Segmenter:
             compile_targets.extend(["detr_encoder", "detr_decoder", "mask_decoder"])
         else:
             logger.info("    Skipping torch.compile on decoder submodules (TRT decoder available)")
+        if os.getenv("SAM3_DISABLE_COMPILE") == "1":
+            if compile_targets:
+                logger.info("    torch.compile disabled via SAM3_DISABLE_COMPILE env")
+            compile_targets = []
         for name in compile_targets:
             try:
                 setattr(self._model, name, torch.compile(
