@@ -79,9 +79,3 @@ docs/              Architecture, tuning, and build guides
 ## Tech Stack
 
 SAM3 · PyTorch · TensorRT · OpenAI Whisper · Gemini · protobuf over WebSocket · Modal
-
----
-
-<div align="center">
-<sub>Built as a university project.</sub>
-</div>
