@@ -65,7 +65,9 @@ image = (
         "python-dotenv>=1.0.0",
         "numpy>=1.24.0,<3.0.0",
         "opencv-python-headless>=4.8.0",
-        "transformers>=5.0.0",
+        # Pin to the tested version — SAM3's text-encoder .pooler_output API
+        # broke in transformers 5.13 ('Tensor' has no attribute 'pooler_output').
+        "transformers==5.2.0",
         "huggingface-hub>=1.3.0,<2.0.0",
         "tokenizers>=0.22.0",
         "safetensors>=0.4.3",

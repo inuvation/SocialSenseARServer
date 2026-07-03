@@ -75,7 +75,7 @@ image = (
         "protobuf>=4.25.0",
         "numpy>=1.24.0,<3.0.0",
         "opencv-python-headless>=4.8.0",
-        "transformers>=5.0.0",
+        "transformers==5.2.0",
         "huggingface-hub>=1.3.0,<2.0.0",
         "tokenizers>=0.22.0",
         "safetensors>=0.4.3",
