@@ -90,7 +90,7 @@ modal secret create socialsense-secrets \
 # 3) Deploy and run (their deployment URL will be under their account)
 modal deploy deploy/app.py
 # Use the WebSocket URL printed or from Modal Dashboard for their app
-python tools/webcam_modal_client.py --url wss://<their-app-url>/ws --show
+python -u -m server.test_client --url wss://<their-app-url>/ws --show
 ```
 
 No access to your Modal account; they only use the same API keys for the app.

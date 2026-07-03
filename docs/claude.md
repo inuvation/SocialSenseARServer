@@ -79,7 +79,7 @@ Binary uint16 little-endian run lengths. Always starts with background (0) run. 
 
 ---
 
-## Unity Client (`QuestCameraKit/Unity-QuestVisionKit/Assets/Scripts/`)
+## Unity Client (`unity-client/Assets/Scripts/`)
 
 ### Architecture
 ```

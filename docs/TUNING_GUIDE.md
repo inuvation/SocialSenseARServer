@@ -17,7 +17,7 @@ This guide documents all configuration options for optimizing **border smoothnes
 
 ### Unity Client Settings
 
-**File:** `unitySetUp/SocialSenseAR-Unity/Assets/Scripts/OverlayRenderer.cs`
+**File:** `unity-client/Assets/Scripts/OverlayRenderer.cs`
 
 #### Blur Strength
 
@@ -75,7 +75,7 @@ radius = min(radius, 200);
 
 ### Server-Side Configuration
 
-**File:** `ServerBackend/server/config.py`
+**File:** `server/config.py`
 
 #### Optional RLE Edge Blur Kernel
 
@@ -96,11 +96,11 @@ class ServerConfig:
 | `rle_edge_blur_kernel = 9` | Very soft edges | Maximum smoothness, may lose fine detail |
 | `rle_smooth_edges_only = True` | Skip morphology, blur only | Alternate smoothing style |
 
-**Implementation:** `ServerBackend/server/pipeline/orchestrator.py` lines 590-625
+**Implementation:** `server/pipeline/orchestrator.py` lines 590-625
 
 ### Unity Client Options
 
-**File:** `unitySetUp/SocialSenseAR-Unity/Assets/Scripts/OverlayRenderer.cs`
+**File:** `unity-client/Assets/Scripts/OverlayRenderer.cs`
 
 #### Soft Outline (New Feature)
 
@@ -155,7 +155,7 @@ Properties {
 
 ### RLE Resolution Tuning
 
-**File:** `ServerBackend/server/config.py`
+**File:** `server/config.py`
 
 ```python
 rle_scale: float = 0.75  # RLE encoding downscale factor (0.75 = 3/4 resolution)
@@ -180,7 +180,7 @@ rle_scale: float = 0.75  # RLE encoding downscale factor (0.75 = 3/4 resolution)
 
 ### Server Configuration
 
-**File:** `ServerBackend/server/config.py`
+**File:** `server/config.py`
 
 #### Key Latency Settings
 
@@ -207,7 +207,7 @@ class ServerConfig:
 
 ### Unity Client Configuration
 
-**File:** `unitySetUp/SocialSenseAR-Unity/Assets/Scripts/OverlayRenderer.cs`
+**File:** `unity-client/Assets/Scripts/OverlayRenderer.cs`
 
 #### Potential Optimizations (Not Yet Implemented)
 
