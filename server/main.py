@@ -54,13 +54,12 @@ def main():
 
     # Load .env
     #
-    # This repo is sometimes embedded inside a larger workspace (e.g. SAMARSDK/).
-    # Support both:
-    # - `ServerBackend/.env` (repo root)
+    # This repo is sometimes embedded inside a larger workspace. Support both:
+    # - `<repo-root>/.env` (repo root)
     # - workspace root `.env` (common when users keep all secrets in one place)
-    server_backend_root = Path(__file__).resolve().parent.parent
-    workspace_root = server_backend_root.parent
-    candidates = [server_backend_root / ".env", workspace_root / ".env"]
+    repo_root = Path(__file__).resolve().parent.parent
+    workspace_root = repo_root.parent
+    candidates = [repo_root / ".env", workspace_root / ".env"]
 
     loaded_any = False
     for p in candidates:

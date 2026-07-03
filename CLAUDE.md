@@ -117,17 +117,17 @@ Quest 3 (Unity)                     GPU Server (Python)
 
 ### Unity Client — Submodule (`unity-client/`)
 
-**`unity-client/` is a git submodule** pointing to `https://github.com/inuvation/SocialSenseAR-Unity.git`. **NEVER edit files inside the submodule checkout** (`unity-client/`). The real Unity repo lives at `~/Documents/GitHub/SocialSenseAR-Unity` — always make changes there, commit, push, then update the submodule:
+**`unity-client/` is a git submodule** pointing to the Unity client repo. **NEVER edit files inside the submodule checkout** (`unity-client/`). The real Unity repo lives at `../SocialSenseAR-Unity` (a sibling checkout next to this repo) — always make changes there, commit, push, then update the submodule:
 
 ```bash
 # 1. Edit files in the REAL Unity repo (NOT unity-client/)
-cd ~/Documents/GitHub/SocialSenseAR-Unity
+cd ../SocialSenseAR-Unity
 # ... make changes ...
 git add -A && git commit -m "your message"
 git push
 
 # 2. Update the submodule to match
-cd ~/Documents/GitHub/SocialSenseAR-Vision-
+cd ../SocialSenseARServer   # back to this repo
 cd unity-client && git fetch origin && git checkout origin/master
 cd .. && git add unity-client && git commit -m "unity-client: update submodule"
 ```

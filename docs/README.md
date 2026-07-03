@@ -12,5 +12,3 @@
 | [BORDER_SMOOTHNESS_AND_LATENCY_SUGGESTIONS.md](BORDER_SMOOTHNESS_AND_LATENCY_SUGGESTIONS.md) | RLE mask smoothing tuning |
 | [TEST_COMMANDS_REFERENCE.md](TEST_COMMANDS_REFERENCE.md) | Voice/text command examples |
 | [claude.md](claude.md) | Detailed architecture + coordinate system guide |
-
-Old planning, analysis, and implementation-summary docs live in [archive/](archive/).

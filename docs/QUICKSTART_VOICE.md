@@ -238,6 +238,5 @@ Should see: `✓ All smoke tests passed!`
 **Documentation**:
 - `VOICE_AGENT.md` — Complete guide
 - `README.md` — Project overview
-- `archive/IMPLEMENTATION_SUMMARY.md` — Technical details (historical)
 
 **Have fun!** 🎤🤖
