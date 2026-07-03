@@ -90,3 +90,6 @@ Thumbs.db
 !.env.example
 /calibration_frames
 /archive/
+
+# Local Claude Code settings (machine-specific)
+.claude/settings.local.json
