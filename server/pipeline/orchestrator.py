@@ -605,7 +605,7 @@ class PipelineOrchestrator:
                 self._apply_effects(tracked)
 
                 # 6. Sync voice agent known objects with SAM3 (register segments as known)
-                if self._voice_agent is not None and self.config.pipeline_mode == "sam3":
+                if self._voice_agent is not None:
                     for seg in tracked:
                         if seg.label and not seg.label.startswith("~"):
                             self._voice_agent.add_known_object(seg.label)
