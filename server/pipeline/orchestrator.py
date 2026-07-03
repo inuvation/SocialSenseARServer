@@ -119,7 +119,7 @@ class PipelineOrchestrator:
         self._sam_ms_accum = 0.0
 
         # --- Gemini labeling (background) ---
-        self._gemini_interval = config.gemini_labeling_interval
+        self._gemini_interval = config.gemini_min_interval
         self._last_gemini_time = 0.0
 
         # --- Tracked masks (position-based matching, no velocity) ---
